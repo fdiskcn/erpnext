@@ -24,9 +24,17 @@ from frappe.utils import (
 )
 from pypika import functions as fn
 
+<<<<<<< HEAD
 from erpnext.manufacturing.doctype.bom.bom import (
 	get_bom_items_as_dict,
 	validate_production_bom,
+=======
+from erpnext import get_company_currency
+from erpnext.buying.utils import check_on_hold_or_closed_status
+from erpnext.manufacturing.doctype.bom.bom import validate_production_bom
+from erpnext.manufacturing.doctype.production_plan.services.work_order_quantities import (
+	ProductionPlanWorkOrderQuantities,
+>>>>>>> 1fd64a0 (fix(manufacturing): create the bom in the work order company currency)
 )
 from erpnext.manufacturing.doctype.manufacturing_settings.manufacturing_settings import (
 	get_capacity_planning_days,
@@ -1632,6 +1640,7 @@ class WorkOrder(Document):
 		bom = frappe.new_doc("BOM")
 		bom.item = self.production_item
 		bom.company = self.company
+		bom.currency = get_company_currency(self.company)
 		bom.conversion_rate = 1
 		bom.quantity = flt(self.produced_qty) or flt(self.qty)
 
