@@ -883,12 +883,17 @@ def get_customer_outstanding(customer, company, ignore_outstanding_sales_order=F
 		.on(SalesInvoice.name == SalesInvoiceItem.parent)
 		.left_join(returned_items)
 		.on((returned_items.name == SalesInvoiceItem.dn_detail) & (SalesInvoice.is_return == 1))
-		.select(billed_dn_detail.as_("dn_detail"), Sum(SalesInvoiceItem.stock_qty).as_("billed_qty"))
+		.select(
+			billed_dn_detail.as_("dn_detail"),
+			Sum(SalesInvoiceItem.qty * SalesInvoiceItem.conversion_factor).as_("billed_qty"),
+		)
 		.where(SalesInvoiceItem.docstatus == 1)
 		.where((SalesInvoice.is_return == 0) | (SalesInvoice.update_billed_amount_in_delivery_note == 1))
 		.groupby(billed_dn_detail)
 	)
 	returned_qty = IfNull(DeliveryNoteItem.returned_qty, 0.0)
+	# on qty * conversion_factor like returned_qty, since stock_qty can be rounded per row
+	delivered_qty = DeliveryNoteItem.qty * DeliveryNoteItem.conversion_factor
 
 	dn_query = (
 		frappe.qb.from_(DeliveryNote)
@@ -900,8 +905,8 @@ def get_customer_outstanding(customer, company, ignore_outstanding_sales_order=F
 			Sum(
 				(
 					DeliveryNoteItem.base_net_amount
-					* (DeliveryNoteItem.stock_qty - IfNull(si_subquery.billed_qty, 0.0) - returned_qty)
-					/ DeliveryNoteItem.stock_qty
+					* (delivered_qty - IfNull(si_subquery.billed_qty, 0.0) - returned_qty)
+					/ delivered_qty
 					/ DeliveryNote.base_net_total
 				)
 				* DeliveryNote.base_grand_total
@@ -912,7 +917,7 @@ def get_customer_outstanding(customer, company, ignore_outstanding_sales_order=F
 		.where(DeliveryNote.docstatus == 1)
 		.where(DeliveryNote.base_net_total > 0)
 		.where(DeliveryNote.status.notin(["Closed", "Stopped"]))
-		.where(DeliveryNoteItem.stock_qty > IfNull(si_subquery.billed_qty, 0.0) + returned_qty)
+		.where(delivered_qty > IfNull(si_subquery.billed_qty, 0.0) + returned_qty)
 		.where(
 			Criterion.any(
 				[DeliveryNoteItem.against_sales_order.isnull(), DeliveryNoteItem.against_sales_order == ""]
