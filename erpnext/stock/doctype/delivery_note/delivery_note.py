@@ -247,7 +247,9 @@ class DeliveryNote(SellingController):
 					"target_parent_dt": "Delivery Note",
 					"target_parent_field": "per_returned",
 					"target_ref_field": "stock_qty",
-					"source_field": "-1 * stock_qty",
+					# stock_qty can be rounded per row, so count on qty * conversion_factor
+					"target_ref_qty_field": "qty",
+					"source_field": "-1 * qty * conversion_factor",
 					"percent_join_field_parent": "return_against",
 				},
 			]

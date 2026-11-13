@@ -498,6 +498,8 @@ class StatusUpdater(Document):
 			target_ref_value = (
 				doctype[args["target_ref_field"]] - doctype.returned_qty / doctype.conversion_factor
 			)
+		elif qty_field := args.get("target_ref_qty_field"):
+			target_ref_value = doctype[qty_field] * doctype.conversion_factor
 		else:
 			target_ref_value = doctype[args["target_ref_field"]]
 
@@ -532,7 +534,16 @@ class StatusUpdater(Document):
 				.where((item_table.is_stock_item == 1) | item_field_col.isin(active_bundle_items))
 			)
 
-		return query.run(as_dict=True)
+		items = query.run(as_dict=True)
+		if (precision := self.get_target_ref_precision(args)) is not None:
+			round_fields(items, (args["target_field"], args["target_ref_field"]), precision)
+		return items
+
+	@staticmethod
+	def get_target_ref_precision(args):
+		"""Precision to round the unrounded `target_ref_qty_field` totals to, only at the comparison."""
+		if args.get("target_ref_qty_field"):
+			return frappe.get_precision(args["target_dt"], args["target_ref_field"])
 
 	def check_overflow_with_allowance(self, item, args):
 		"""
@@ -744,6 +755,7 @@ class StatusUpdater(Document):
 		target_field,
 		target_parent_field=None,
 		exclude_field=None,
+		precision=None,
 	):
 		filters = {"parent": name, "parenttype": target_parent_dt}
 		if exclude_field:
@@ -766,6 +778,8 @@ class StatusUpdater(Document):
 
 		# For operator dicts, the alias is in the "as" key; for strings, use the field name directly
 		ref_key = target_ref_field.get("as") if isinstance(target_ref_field, dict) else target_ref_field
+		if precision is not None:
+			round_fields(child_records, (ref_key, target_field), precision)
 
 		# A closed row is written off, so it leaves the denominator rather than
 		# counting as done. The percentage stays a true measure of what was
@@ -819,6 +833,12 @@ class StatusUpdater(Document):
 					args["name"] = name
 					self._update_percent_field(args, update_modified)
 
+	@staticmethod
+	def get_target_ref_field(args):
+		if qty_field := args.get("target_ref_qty_field"):
+			return {"MUL": [qty_field, "conversion_factor"], "as": args["target_ref_field"]}
+		return args["target_ref_field"]
+
 	def _update_percent_field(self, args, update_modified=True):
 		"""Update percent field in parent transaction"""
 
@@ -832,10 +852,11 @@ class StatusUpdater(Document):
 					args["name"],
 					args["target_parent_dt"],
 					args["target_dt"],
-					args["target_ref_field"],
+					self.get_target_ref_field(args),
 					args["target_field"],
 					args["target_parent_field"],
 					args.get("exclude_field"),
+					self.get_target_ref_precision(args),
 				)
 			update_data[args.get("target_parent_field")] = self._snap_full_percentage(
 				update_data[args.get("target_parent_field")]
@@ -913,6 +934,12 @@ class StatusUpdater(Document):
 					ref_doc.db_set("billing_status", "Partly Billed")
 
 			ref_doc.set_status(update=True)
+
+
+def round_fields(records, fields, precision):
+	for record in records:
+		for field in fields:
+			record[field] = flt(record[field], precision)
 
 
 def get_allowance_for(

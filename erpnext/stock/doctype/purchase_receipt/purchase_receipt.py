@@ -255,7 +255,9 @@ class PurchaseReceipt(BuyingController):
 				"target_parent_dt": "Purchase Receipt",
 				"target_parent_field": "per_returned",
 				"target_ref_field": "received_stock_qty",
-				"source_field": "-1 * received_stock_qty",
+				# received_stock_qty can be rounded per row, so count on received_qty * conversion_factor
+				"target_ref_qty_field": "received_qty",
+				"source_field": "-1 * received_qty * conversion_factor",
 				"percent_join_field_parent": "return_against",
 			},
 		]
