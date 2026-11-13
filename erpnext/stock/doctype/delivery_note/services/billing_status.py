@@ -88,7 +88,7 @@ def get_creditable_qty(return_doc) -> dict:
 			else [d.name for d in original_rows if d.item_code == row.item_code]
 		)
 		factor = flt(row.conversion_factor) or 1
-		needed = abs(flt(row.stock_qty) or flt(row.qty) * factor)
+		needed = abs(flt(row.qty) * factor)
 		creditable_qty[row.name] = flt(take_credit(available, sources, needed) / factor, 6)
 
 	return creditable_qty
@@ -147,7 +147,11 @@ def get_billed_stock_qty(original_rows: set) -> dict:
 			frappe.qb.from_(sii)
 			.join(si)
 			.on(si.name == sii.parent)
-			.select(sii.dn_detail, Sum(sii.stock_qty).as_("stock_qty"), Sum(sii.amount).as_("amount"))
+			.select(
+				sii.dn_detail,
+				Sum(sii.qty * sii.conversion_factor).as_("stock_qty"),
+				Sum(sii.amount).as_("amount"),
+			)
 			.where(
 				sii.dn_detail.isin(list(original_rows))
 				& (sii.docstatus == 1)
@@ -193,7 +197,7 @@ def get_earlier_credits(original_rows: list, return_doc) -> list:
 		.on(dni.name == sii.dn_detail)
 		.join(dn)
 		.on(dn.name == dni.parent)
-		.select(dni.dn_detail, dni.item_code, Abs(Sum(sii.stock_qty)).as_("stock_qty"))
+		.select(dni.dn_detail, dni.item_code, Abs(Sum(sii.qty * sii.conversion_factor)).as_("stock_qty"))
 		.where(
 			condition
 			& (dn.docstatus == 1)
