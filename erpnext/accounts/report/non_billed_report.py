@@ -20,7 +20,6 @@ BILLING_LINKS = {
 		invoiced_row_link="si_detail",
 		billing_flag="update_billed_amount_in_delivery_note",
 		return_link="dn_detail",
-		returned_qty="stock_qty",
 		billed_by_qty=True,
 	),
 	"Purchase Receipt": frappe._dict(
@@ -30,7 +29,6 @@ BILLING_LINKS = {
 		invoice_order_link="po_detail",
 		billing_flag="update_billed_amount_in_purchase_receipt",
 		return_link="purchase_receipt_item",
-		returned_qty="stock_qty",
 		rejected_return_flag="return_qty_from_rejected_warehouse",
 	),
 }
@@ -173,7 +171,7 @@ def get_returned_as_on(doctype, child_tab, links, as_on_date):
 		frappe.qb.from_(child)
 		.inner_join(parent)
 		.on(parent.name == child.parent)
-		.select(child[links.return_link].as_("detail"), Sum(-child[links.returned_qty]).as_("qty"))
+		.select(child[links.return_link].as_("detail"), Sum(-child.qty * child.conversion_factor).as_("qty"))
 		.where((parent.docstatus == 1) & (parent.is_return == 1) & (parent.posting_date <= as_on_date))
 		.where(child[links.return_link].isnotnull())
 		.groupby(child[links.return_link])
