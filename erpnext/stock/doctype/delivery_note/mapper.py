@@ -759,9 +759,13 @@ def get_component_receipt_map(bundle_rows: dict, mapped_qty_map: dict | None = N
 
 
 def get_pending_component_qty(packed_item, bundle_row, mapped_stock_qty: float = 0.0) -> float:
-	bundle_qty = flt(bundle_row.stock_qty or bundle_row.qty)
+	# returned_qty is counted on qty * conversion_factor, not the stock_qty that can be rounded
+	bundle_qty = flt(bundle_row.qty) * (flt(bundle_row.conversion_factor) or 1)
 	if not bundle_qty:
 		return 0.0
 
 	kept_share = 1 - flt(bundle_row.returned_qty) / bundle_qty
-	return flt(packed_item.qty) * kept_share - flt(packed_item.get("received_qty")) - flt(mapped_stock_qty)
+	return flt(
+		flt(packed_item.qty) * kept_share - flt(packed_item.get("received_qty")) - flt(mapped_stock_qty),
+		frappe.get_precision("Packed Item", "qty"),
+	)

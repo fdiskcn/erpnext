@@ -649,7 +649,9 @@ def get_delivery_notes_to_be_received(
 	)
 
 	# mirrors get_pending_component_qty: components still in transit after the bundle's returns
-	bundle_qty = Case().when(BundleItem.stock_qty != 0, BundleItem.stock_qty).else_(BundleItem.qty)
+	bundle_qty = BundleItem.qty * (
+		Case().when(BundleItem.conversion_factor != 0, BundleItem.conversion_factor).else_(1)
+	)
 	pending_pi = (
 		frappe.qb.from_(PackedItem)
 		.join(BundleItem)
